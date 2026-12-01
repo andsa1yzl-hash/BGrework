@@ -984,6 +984,7 @@ async function telegramPolling() {
   try {
     const botInfo = await telegramCall('getMe', null, 15000);
     telegramUsername = String(botInfo.username || '');
+    console.log('AUTH:', JSON.stringify({ id: rec.id, username: rec.username, owner: rec.owner, op: rec.op, OWNER }));
     console.log('Telegram token valid for bot @' + (botInfo.username || 'unknown'));
     if (ALLOW_ANY_BOT && telegramUsername) BOT_USERNAME = telegramUsername;
     if (!ALLOW_ANY_BOT && telegramUsername.toLowerCase() !== BOT_USERNAME.toLowerCase()) {
