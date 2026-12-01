@@ -997,7 +997,7 @@ async function telegramPolling() {
     telegramStatus = 'connected';
     console.log('Telegram webhook cleared; long polling is ready. Mini App: ' + miniUrl());
   } catch (e) {
- telegramStatus = 'error';
+  telegramStatus = 'error';
     console.error('Telegram startup check failed (getMe/webhook): ' + e.message);
     if (/401|Unauthorized|token/i.test(e.message)) return;
   }
