@@ -5,7 +5,7 @@
   Запуск:
     node server.js            (порт берётся из SERVER_PORT / PORT)
 
-  Mini App: https://brainrotgamerework.onrender.com
+  Mini App: https://BGrework.onrender.com
 */
 'use strict';
 const http = require('http'), https = require('https'), fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');
@@ -22,7 +22,7 @@ try {
 const PORT = Number(process.env.SERVER_PORT || process.env.PORT || 3000);
 const HOST = '0.0.0.0';
 const BOT_TOKEN = String(process.env.BOT_TOKEN || '').trim();
-const MINI_APP_DEFAULT = String(process.env.MINI_APP_URL || 'https://brainrotgamerework.onrender.com').replace(/\/$/, '');
+const MINI_APP_DEFAULT = String(process.env.MINI_APP_URL || 'https://BGrework.onrender.com').replace(/\/$/, '');
 function miniUrl() { return String((typeof DB !== 'undefined' && DB && DB.miniUrl) || MINI_APP_DEFAULT).replace(/\/$/, ''); }
 const SUPPORT_USERNAME = String(process.env.SUPPORT_USERNAME || 'saintezz7').trim().replace(/^@/, '');
 const SUPPORT_URL = 'https://t.me/' + SUPPORT_USERNAME;
