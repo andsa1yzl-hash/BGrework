@@ -997,7 +997,7 @@ async function telegramPolling() {
     telegramStatus = 'connected';
     console.log('Telegram webhook cleared; long polling is ready. Mini App: ' + miniUrl());
   } catch (e) {
-    telegramStatus = 'error';
+ telegramStatus = 'error';
     console.error('Telegram startup check failed (getMe/webhook): ' + e.message);
     if (/401|Unauthorized|token/i.test(e.message)) return;
   }
@@ -1744,6 +1744,102 @@ async function api(req, res, url) {
       const tOf = r => r.doneAt || r.acceptedAt || r.createdAt || 0;
       const l = DB.reqs.filter(r => r.status !== 'pending' && tOf(r) >= since && (!mine || (r.by || '') === who)).sort((x, y) => tOf(x) - tOf(y));
       if (!l.length) return send(res, 409, { error: 'За это время обработанных заявок нет' });
+      const msk = t => { const d = new Date(t + 3 * 3600000).toISOString(); return d.slice(8, 10) + '.' + d.slice(5, 7) + ' ' + d.slice(11, 16); };
+      const per = hrs % 24 === 0 ? (hrs / 24) + ' дн' : hrs + ' ч';
+      const dep = l.filter(r => r.type === 'deposit'), wd = l.filter(r => r.type === 'withdraw');
+      const done = a => a.filter(r => r.status === 'done'), val = a => a.reduce((s, r) => s + itemPrice(r.item), 0);
+      const head = '📤 <b>Отчёт' + (mine ? ' оператора @' + h(who) : ' владельца') + ' за ' + per + '</b>\n' + LINE + '\n'
+        + '💸 Выводы: завершено <b>' + done(wd).length + '</b> на <b>' + val(done(wd)).toLocaleString('ru-RU') + '</b>, всего заявок ' + wd.length + '\n'
+        + '📥 Депозиты: завершено <b>' + done(dep).length + '</b> на <b>' + val(done(dep)).toLocaleString('ru-RU') + '</b>, всего заявок ' + dep.length + '\n'
+        + '<i>Время по МСК, до ' + msk(Date.now()) + '</i>\n\n';
+      const lines = l.map(r => msk(tOf(r)) + ' · №' + r.id + ' · ' + (r.type === 'withdraw' ? 'вывод ' : 'депозит ') + h(r.item) + ' · ' + (r.username ? '@' + h(r.username) : h(r.name || r.userId)) + ' · ' + (ST_LABEL[r.status] || r.status));
+      const chunks = []; let cur = head;
+      for (const ln of lines) { if (cur.length + ln.length > 3700) { chunks.push(cur); cur = ''; } cur += ln + '\n'; }
+      chunks.push(cur);
+      chunks.slice(0, 6).forEach(c => queueAdmin('owner', c));
+      return send(res, 200, { ok: true, count: l.length });
+    }
+    if (route === 'ops/board') {   // всё для новой админки: активные выводы и пополнения вместе со статистикой игроков в BG
+      const st = userStats();
+      const reqs = DB.reqs.filter(r => !r.hidden && (r.status === 'pending' || r.status === 'accepted' || r.status === 'expired')).slice(-1500)
+        .map(r => Object.assign(opView(r), { v: itemPrice(r.item), dep: (st[r.userId] || {}).dep || 0, wd: (st[r.userId] || {}).wd || 0 }));
+      return send(res, 200, { reqs, now: Date.now(), depNeed: WD_MIN_DEP });
+    }
+    if (route === 'ops/feedback' || route === 'ops/feedback/set') { if (!isOwner(me)) return send(res, 403, { error: 'Только владелец' }); }
+    if (route === 'ops/feedback') {
+      const items = DB.feedback.slice(-300).reverse().map(f => Object.assign(fbPub(f), { userId: f.userId, username: f.username, name: f.name, by: f.by || '' }));
+      return send(res, 200, { items, news: DB.feedback.filter(f => f.status === 'new').length });
+    }
+    if (route === 'ops/feedback/set') {
+      const f = DB.feedback.find(x => x.id === +b.id);
+      if (!f) return send(res, 404, { error: 'Не найдено' });
+      if (!FB_ST[b.status]) return send(res, 400, { error: 'Неверный статус' });
+      f.status = b.status; f.reply = String(b.reply || '').trim().slice(0, 500); f.by = me.username || String(me.id); f.handledAt = Date.now(); save();
+      const u = DB.users[f.userId], cid = u && (u.chatId || (/^\d+$/.test(String(u.id)) ? Number(u.id) : 0));
+      if (cid && (b.status === 'accepted' || b.status === 'rejected')) tgSend(cid, `${f.type === 'partner' ? '🤝 Заявка на партнёрство' : '💡 Твоё предложение'} <code>№${f.id}</code>: <b>${FB_ST[f.status]}</b>${f.reply ? '\n\n' + h(f.reply) : ''}`);
+      return send(res, 200, { ok: true });
+    }
+    if (route === 'ops/player') {   // история игрока: депозиты, выводы, заявки, сводка
+      const raw = String(b.id || b.user || '').trim().replace(/^@/, '').toLowerCase();
+      const u = Object.values(DB.users).find(x => String(x.id) === raw || String(x.username || '').toLowerCase() === raw);
+      if (!u) return send(res, 404, { error: 'Игрок не найден' });
+      const rq = DB.reqs.filter(r => r.userId === u.id).slice(-200).reverse();
+      const row = r => ({ id: r.id, type: r.type, item: r.item, v: itemPrice(r.item), status: r.status, at: r.doneAt || r.acceptedAt || r.createdAt, roblox: r.roblox || '', by: r.by || '' });
+      const depDone = rq.filter(r => r.type === 'deposit' && r.status === 'done'), wdDone = rq.filter(r => r.type === 'withdraw' && r.status === 'done');
+      const stars = DB.pays.filter(p => p.userId === u.id && p.status === 'paid').slice(-100).reverse().map(p => ({ id: p.id, stars: p.stars, coins: p.coins, at: p.paidAt || p.createdAt }));
+      const promos = Object.values(DB.promos).filter(p => p.redeemed && p.redeemed[u.id]).map(p => ({ code: p.code, reward: p.reward }));
+      const sumv = a => a.reduce((s, r) => s + itemPrice(r.item), 0);
+      const starsCoins = stars.reduce((s, p) => s + (Number(p.coins) || 0), 0);
+      return send(res, 200, {
+        user: { id: u.id, username: u.username || '', name: u.name || '', seen: u.seen || 0, banned: isBannedUser(u), op: !!(u.owner || u.op) },
+        sum: u.sum || null,
+        dep: { total: sumv(depDone) + starsCoins, items: sumv(depDone), itemsN: depDone.length, stars: starsCoins, starsN: stars.length, starsRaw: stars.reduce((s, p) => s + (Number(p.stars) || 0), 0) },
+        wd: { total: sumv(wdDone), n: wdDone.length },
+        deposits: depDone.slice(0, 60).map(row), withdrawals: wdDone.slice(0, 60).map(row), starsList: stars.slice(0, 40), promos,
+        recent: rq.slice(0, 40).map(row),
+        feedback: !isOwner(me) ? [] : DB.feedback.filter(f => f.userId === u.id).slice(-10).reverse().map(fbPub)
+      });
+    }
+    if (route === 'ops/players') {
+      if (!isOwner(me)) return send(res, 403, { error: 'Только владелец' });
+      const st = userStats(), pend = {};
+      DB.reqs.forEach(r => { if (r.status === 'pending' || r.status === 'accepted') pend[r.userId] = (pend[r.userId] || 0) + 1; });
+      const list = Object.values(DB.users).sort((a, b2) => (b2.seen || 0) - (a.seen || 0)).slice(0, 1000).map(u => ({
+        id: u.id, username: u.username || '', name: u.name || '', seen: u.seen || 0, dep: (st[u.id] || {}).dep || 0, wd: (st[u.id] || {}).wd || 0,
+        pend: pend[u.id] || 0, banned: isBannedUser(u), op: !!(u.owner || u.op), bal: (u.sum || {}).bal || 0, invV: (u.sum || {}).invV || 0 }));
+      return send(res, 200, { players: list, total: Object.keys(DB.users).length, now: Date.now() });
+    }
+    if (route === 'ops/call') {   // «Вызвать выбранных»: игрокам приходит «заходи в игру», отменить вывод они больше не смогут
+      const nick = String(b.nick || '').trim();
+      if (!NICK_RE.test(nick)) return send(res, 400, { error: 'Укажи свой ник в Roblox (3–20 символов: буквы, цифры, _)' });
+      const ids = (Array.isArray(b.ids) ? b.ids : []).map(Number).filter(Boolean).slice(0, 100);
+      if (!ids.length) return send(res, 400, { error: 'Никто не выбран' });
+      let called = 0, skipped = 0; const now = Date.now();
+      ids.forEach(id => {
+        const r = DB.reqs.find(x => x.id === id);
+        if (!r || r.type !== 'withdraw' || r.status !== 'pending') { skipped++; return; }
+        r.status = 'accepted'; r.oos = false; r.called = true; r.acceptedAt = now; r.deadline = now + TRADE_MS; r.by = me.username; r.opNick = nick;
+        called++; notifyUser(r, 'called');
+      });
+      save();
+      if (called && !me.owner) alertOwner('status', `🔔 <b>Оператор @${h(me.username || me.id)} вызвал игроков</b>: ${called}\n\n${queueLine()}`);
+      return send(res, 200, { ok: true, called, skipped });
+    }
+    if (route === 'ops/list') { const st = userStats(); return send(res, 200, { reqs: DB.reqs.filter(r => !r.hidden).slice(-200).reverse().map(r => opView(r, st)), now: Date.now() }); }
+    const r = DB.reqs.find(x => x.id === +b.id);
+    if (!r) return send(res, 404, { error: 'Заявка не найдена' });
+    const act = route.slice(4);
+    if (act === 'accept') {
+      if (r.status !== 'pending') return send(res, 409, { error: 'Уже обработано' });
+      const nick = String(b.nick || '').trim();
+      if (!NICK_RE.test(nick)) return send(res, 400, { error: 'Укажи свой ник в Roblox (3–20 символов: буквы, цифры, _)' });
+      r.status = 'accepted'; r.oos = false; r.acceptedAt = Date.now(); r.deadline = r.acceptedAt + TRADE_MS; r.by = me.username; r.opNick = nick; save(); notifyUser(r, 'accepted'); alertStatus(r, 'accepted', me);
+    } else if (act === 'resched') {   // оператор подбирает время вывода
+      if (r.type !== 'withdraw' || r.status !== 'pending') return send(res, 409, { error: 'Время можно менять только у нового вывода' });
+      const at = Math.floor(Number(b.at)), nowT = Date.now();
+      if (!(at >= nowT + 60e3) || at > nowT + 30 * 864e5) return send(res, 400, { error: 'Время: от 1 минуты до 30 дней вперёд' });
+      r.schedAt = at; r.schedBy = me.username || String(me.id); save();
+      const d = new Date(at + 10800000), z = n => String(n).padStart(2, '0');
       const msk = t => { const d = new Date(t + 3 * 3600000).toISOString(); return d.slice(8, 10) + '.' + d.slice(5, 7) + ' ' + d.slice(11, 16); };
       const per = hrs % 24 === 0 ? (hrs / 24) + ' дн' : hrs + ' ч';
       const dep = l.filter(r => r.type === 'deposit'), wd = l.filter(r => r.type === 'withdraw');
