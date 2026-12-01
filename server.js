@@ -225,7 +225,7 @@ function lockWhenTxt(until) {
 }
 /* Технические работы: бот полностью «пропадает» для игроков. Меню команд и кнопка «Играть» убираются, на любое сообщение приходит одна короткая заметка без кнопок.
    Владелец и операторы работают как обычно. Когда работы закончились, меню и кнопка возвращаются. */
-const BOT_COMMANDS = [{ command: 'start', description: '🎮 Играть и меню' }, { command: 'status', description: '📋 Мои заявки' }, { command: 'promo', description: '🎟 Активировать промокод' }, { command: 'help', description: '❓ Помощь' }];
+const BOT_COMMANDS = [{ command: 'start', description: 'Открыть BrainGame' }, { command: 'status', description: 'Заявки' }, { command: 'promo', description: 'Ввести промокод' }, { command: 'help', description: 'Требуется помощь? Нажми' }];
 let botMaintShown = null;
 function syncBotMaint(force) {
   if (!force && telegramStatus !== 'connected') return;
@@ -237,7 +237,7 @@ function syncBotMaint(force) {
     telegramCall('setChatMenuButton', { menu_button: { type: 'default' } }, 15000).catch(() => {});
   } else {
     telegramCall('setMyCommands', { commands: BOT_COMMANDS }, 15000).catch(() => {});
-    telegramCall('setChatMenuButton', { menu_button: { type: 'web_app', text: '🎮 Играть', web_app: { url: miniUrl() } } }, 15000).catch(() => {});
+    telegramCall('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Открыть BG', web_app: { url: miniUrl() } } }, 15000).catch(() => {});
   }
 }
 function isMaintFor(user) { return !!rawLock('maintenance') && !(user && (user.owner || user.op)); }
@@ -718,15 +718,15 @@ async function creatorCommand(command, parts, user, reply) {
 const ST_LABEL = { pending: '⏳ Ожидает', accepted: '✅ Принята', done: '🎉 Завершена', rejected: '❌ Отклонена', cancelled: '↩️ Отменена', expired: '⌛ Время вышло' };
 function menuKeyboard(user) {
   const rows = [
-    [{ text: '🎮 Играть', style: 'success', web_app: { url: miniUrl() } }],
-    [{ text: '📋 Мои заявки', style: 'primary', callback_data: 'status' }],
-    [{ text: '🎟 Промокод', style: 'primary', callback_data: 'promo' }, { text: '❓ Помощь', callback_data: 'help' }]
+    [{ text: 'Играть', style: 'success', web_app: { url: miniUrl() } }],
+    [{ text: 'Заявки', style: 'primary', callback_data: 'status' }],
+    [{ text: 'Ввести промокод', style: 'primary', callback_data: 'promo' }, { text: '❓ Помощь', callback_data: 'help' }]
   ];
-  rows.push([{ text: '📜 Правила', callback_data: 'rules' }, { text: '🛟 Поддержка', url: SUPPORT_URL }]);
+  rows.push([{ text: '📜 Правила', callback_data: 'rules' }, { text: 'ЛС владельца', url: SUPPORT_URL }]);
   if (user && creatorOf(user)) rows.push([{ text: '🔴 Начал стрим', style: 'danger', callback_data: 'creator' }]);
   const r4 = [];
-  if (TG_CHANNEL_URL) r4.push({ text: '📢 Канал', style: 'primary', url: TG_CHANNEL_URL });
-  r4.push({ text: '👥 Позвать друга', url: 'https://t.me/share/url?url=' + encodeURIComponent('https://t.me/' + BOT_USERNAME) + '&text=' + encodeURIComponent('🎰 Brainrot Lucky: открывай кейсы и выводи брейнротов в Roblox!') });
+  if (TG_CHANNEL_URL) r4.push({ text: 'Наш ТГК', style: 'primary', url: TG_CHANNEL_URL });
+  r4.push({ text: 'Пригласить друга', url: 'https://t.me/share/url?url=' + encodeURIComponent('https://t.me/' + BOT_USERNAME) + '&text=' + encodeURIComponent('🎰 Brainrot Lucky: открывай кейсы и выводи брейнротов в Roblox!') });
   rows.push(r4);
   return rows;
 }
@@ -930,12 +930,11 @@ async function handleBotUpdate(update) {
 const WELCOME_IMG = path.join(__dirname, 'welcome.jpg');
 const LINE = '━━━━━━━━━━━━━━━━━━';
 function welcomeText(name) {
-  return '🎰 <b>BRAINROT LUCKY</b>\n<i>открывай · собирай · выигрывай</i>\n' + LINE + '\n\n'
-    + 'Привет, <b>' + name + '</b>! 👋\nЗдесь брейнроты выпадают из кейсов, а редкие дропы можно вывести в Roblox.\n\n'
-    + '<blockquote>🎁 Бесплатные кейсы каждый день\n🎲 Апгрейдер, мины, ракета и кубики\n👥 Рефералы: зови друзей и получай долю\n💸 Вывод брейнротов в Roblox</blockquote>\n\n'
-    + '🎟 Есть промокод? Отправь <code>/promo КОД</code>\n'
-    + '📜 Правила: /rules · 🛟 Поддержка: @' + h(SUPPORT_USERNAME) + '\n\n'
-    + '👇 Жми <b>«Играть»</b> и забирай первый кейс!';
+  return 'BrainrotGame</b>\n<i>Твой любимый,честный проект</i>\n' + LINE + '\n\n'
+    + 'Хай, <b>' + name + '</b>! 👋\nЗдесь самые честные и открытые шансы среди всех сайтов по SAB\n\n'
+    + 'Нашел промокод? Отправь <code>/promo ПРОМО</code>\n'
+    + 'Лс владельца: @' + h(SUPPORT_USERNAME) + '\n\n'
+    + 'Жми кнопку <b>«Играть»</b> и лутай огромные шансы на вин';
 }
 function telegramUpload(method, fields, fileField, fileName, fileBuf, mime, timeoutMs = 40000) {
   return new Promise((resolve, reject) => {
