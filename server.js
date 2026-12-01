@@ -1887,7 +1887,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 
 http.createServer((req, res) => {
-  const url = new URL(req.url, 'https://brainrotgamerework.onrender.com/');
+  const url = new URL(req.url, 'https://BGrework.onrender.com/');
   if (url.pathname.startsWith('/api/')) return api(req, res, url).catch(e => { console.error(e); send(res, 500, { error: 'server' }); });
   let p = decodeURIComponent(url.pathname);
   if (p === '/' || p === '') p = '/index.html';
