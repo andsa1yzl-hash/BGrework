@@ -930,7 +930,7 @@ async function handleBotUpdate(update) {
 const WELCOME_IMG = path.join(__dirname, 'welcome.jpg');
 const LINE = '━━━━━━━━━━━━━━━━━━';
 function welcomeText(name) {
-  return 'BrainrotGame</b>\n<i>Твой любимый,честный проект</i>\n' + LINE + '\n\n'
+  return '</b>BrainrotGame</b>\n<i>Твой любимый,честный проект</i>\n' + LINE + '\n\n'
     + 'Хай, <b>' + name + '</b>! 👋\nЗдесь самые честные и открытые шансы среди всех сайтов по SAB\n\n'
     + 'Нашел промокод? Отправь <code>/promo ПРОМО</code>\n'
     + 'Лс владельца: @' + h(SUPPORT_USERNAME) + '\n\n'
